@@ -117,6 +117,8 @@ function frame0() {
   const b = town.bounds, [x0, , z0] = world(b.x0, b.z0), [x1, , z1] = world(b.x1, b.z1);
   ui.want.target = [(x0 + x1) / 2, 0, (z0 + z1) / 2 + 2];
   const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  // on a tall screen the desk covers the lower half: look a little south, so the town sits higher
+  if (aspect < 0.8) ui.want.target[2] += (z1 - z0) * 0.45;
   ui.want.dist = clampDist((Math.max(x1 - x0, (z1 - z0) * 1.4) * 0.95 + 12) / Math.min(1, aspect * 1.2));
 }
 function bar() {
@@ -206,7 +208,7 @@ function labels(rebuild = false) {
   }
   for (const { el, d } of labelEls) {
     const [x, , z] = world(d.x, d.z), p = render.project(x - 0.7, 0.5, z - 0.7);
-    if (!p || p.x < -0.1 || p.x > 1.1 || p.y * innerHeight < 90 || p.y > 1.05 || ui.cam.dist > 130) { el.style.display = "none"; continue; }
+    if (!p || p.x < -0.1 || p.x > 1.1 || p.y * innerHeight < 90 || p.y > 1.05 || ui.cam.dist > 190) { el.style.display = "none"; continue; }
     el.style.display = "";
     el.classList.toggle("picked", ui.selected?.district === d);
     el.style.transform = `translate(${p.x * innerWidth}px, ${p.y * innerHeight - 26}px)`;
@@ -268,7 +270,7 @@ canvas.addEventListener("pointercancel", (e) => { pointers.delete(e.pointerId); 
 canvas.addEventListener("pointerleave", () => { $("#tip").hidden = true; if (!gesture) { ui.tile = null; ui.hovered = null; } });
 canvas.addEventListener("wheel", (e) => { e.preventDefault(); ui.want.dist = clampDist(ui.want.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 function pinch() { const [a, b] = [...pointers.values()]; return { span: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }; }
-const clampDist = (d) => Math.max(8, Math.min(140, d));
+const clampDist = (d) => Math.max(8, Math.min(180, d));
 function clampTarget() { for (const k of [0, 2]) ui.want.target[k] = Math.max(-SIZE / 2, Math.min(SIZE / 2, ui.want.target[k])); }
 function pick(t) {
   const lot = t && town ? town.lotAt(t[0], t[1]) : null;
