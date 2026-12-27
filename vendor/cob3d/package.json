@@ -1,0 +1,11 @@
+{
+  "name": "cob3d",
+  "version": "0.1.0",
+  "description": "A small 3D engine written in COBOL, on cobgl",
+  "type": "module",
+  "exports": { ".": "./src/cob3d.js", "./meter": "./src/meter.js", "./gltf": "./src/gltf.js" },
+  "files": ["src", "cobol", "vendor/cobgl"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "repository": "github:cobolverse/cob3d"
+}
