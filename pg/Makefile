@@ -5,9 +5,11 @@
 #
 #   oxmake -C WORK -f pg/Makefile REPO=$PWD COBOLC=../cobolc -jauto
 #
-# oxmake's keys hold each recipe as expanded, absolute paths and all, so the cache serves only a
-# WORK, REPO and COBOLC in the same places as when it was filled (CI's always are). A recipe
-# changed by even one character makes a new key: keep echo and quiet changes out of the big ones.
+# The recipes name WORK, REPO and COBOLC by absolute path, and .CACHE_ROOTS keeps those three out
+# of the keys, so a checkout anywhere shares the cache. That holds only while no output records
+# where it was built: objects are compiled from a copy of their source, and initdb is configured
+# for /tupleton and installed under pgnative/inst. A recipe changed by even one character makes a
+# new key: keep echo and quiet changes out of the big ones.
 #
 #   src/.patched        the PostgreSQL source, checked against its SHA-256, with pg/patches applied
 #   bc/pgall.bc ...     the backend, PL/pgSQL and Snowball as wasm32 LLVM bitcode (pg/pgcc)
@@ -43,6 +45,7 @@ SHELL   := /bin/bash
 TOOLS      := $(shell { clang --version; llvm-link --version; cobc --version; gcc --version; "$(SDK)/bin/clang" --version; } 2>&1 | sha256sum | cut -c1-16)
 TRANSLATOR := $(shell cat $(COBOLC)/src/*.cob $(COBOLC)/bin/c2cob $(COBOLC)/tools/build-wasi-libc.sh 2>/dev/null | sha256sum | cut -c1-16)
 .CACHE_KEY = $(TOOLS) $(PGSHA)
+.CACHE_ROOTS = $(CURDIR) $(REPO) $(COBOLC)
 pg.cob: .CACHE_KEY = $(TOOLS) $(PGSHA) $(TRANSLATOR)
 .MKDIRS:
 .DELETE_ON_ERROR:
@@ -111,10 +114,11 @@ COBC    := cobc -C -free -fstatic-call -frelax-syntax-checks -D COBOLC-WASM -I $
 CFLAGS  := --target=wasm32-wasip1 -O2 -fno-strict-aliasing -Wno-everything -I$(COBSRC) -I$(OURO)/cob-build \
            -I$(OURO)/include -D_WASI_EMULATED_SIGNAL -D__wasm_exception_handling__
 # cobc -C writes FILE.c, FILE.c.h and FILE.c.l.h beside where it is told; each object gets a
-# directory of its own so parallel compiles don't meet
+# directory of its own so parallel compiles don't meet. The object keeps its source's name for
+# error messages, so the source is copied in and named without a directory.
 define compile
-	rm -rf $(@D)/$(N).tmp && mkdir -p $(@D)/$(N).tmp
-	cd $(@D)/$(N).tmp && $(COBC) $(1) -o $(N).c $(abspath $<) 2>&1 | grep -v -e _FORTIFY_SOURCE -e 'previous definition' -e 'duplicate USING' -e 'in paragraph' >&2 || true
+	rm -rf $(@D)/$(N).tmp && mkdir -p $(@D)/$(N).tmp && cp $< $(@D)/$(N).tmp/
+	cd $(@D)/$(N).tmp && $(COBC) $(1) -o $(N).c $(notdir $<) 2>&1 | grep -v -e _FORTIFY_SOURCE -e 'previous definition' -e 'duplicate USING' -e 'in paragraph' >&2 || true
 	"$(SDK)/bin/clang" $(CFLAGS) -c $(@D)/$(N).tmp/$(N).c -o $@
 	@echo "  $(notdir $<): $$(wc -l < $<) lines of COBOL -> $$(wc -l < $(@D)/$(N).tmp/$(N).c) lines of C -> $$(wc -c < $@) bytes of wasm"
 	rm -rf $(@D)/$(N).tmp
@@ -140,15 +144,16 @@ frontend.tar: $(HERE)/patches/wasi.patch | src/.patched
 	@echo "== initdb and the share files, built with gcc -m32"
 	rm -rf pgnative && mkdir -p pgnative/src && tar -xzf postgres-$(PGV).tar.gz -C pgnative/src
 	for p in $(HERE)/patches/*.patch; do (cd pgnative/src/postgres-$(PGV) && patch -s -p1 < "$$p"); done
-	cd pgnative && src/postgres-$(PGV)/configure CC="gcc -m32" --prefix=$(CURDIR)/pgnative/inst --without-readline \
+	cd pgnative && src/postgres-$(PGV)/configure CC="gcc -m32" --prefix=/tupleton --without-readline \
 	  --without-zlib --without-icu --without-openssl --without-llvm --without-zstd --without-lz4 > configure.log
 	# (PostgreSQL makes its generated headers only when its make is the top one, MAKELEVEL 0, and
 	# under this makefile it isn't: so ask for them first)
 	make -s -C pgnative/src/backend generated-headers > pgnative/make.log 2>&1 || { tail -40 pgnative/make.log; exit 1; }
 	make -s -j$(J) -C pgnative >> pgnative/make.log 2>&1 || { tail -40 pgnative/make.log; exit 1; }
-	make -s -C pgnative install > /dev/null
-	# (initdb links libpq dynamically: its libraries go in the tar too)
-	tar -cf $@ -C pgnative/inst bin/initdb lib share/postgresql
+	make -s -C pgnative install DESTDIR=$(CURDIR)/pgnative/inst > /dev/null
+	# (initdb links libpq dynamically, so libpq goes in the tar too; the native server modules
+	# beside it stay out: they record the path they were built at, and nothing here runs them)
+	cd pgnative/inst/tupleton && tar -cf $(CURDIR)/$@ bin/initdb lib/libpq.so* share/postgresql
 
 # The data directory, by initdb driving the very WebAssembly the page runs (tools/pgrun.mjs), as
 # the page's own packed file. initdb finds postgres beside itself: pg/postgres-node.sh.
