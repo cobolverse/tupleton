@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tupleton · PostgreSQL, compiled to COBOL, as a harbour town</title>
+<meta name="description" content="PostgreSQL 18 compiled from C to COBOL by cobolc, then to WebAssembly, running in your browser. Every 8 KB page of every table is a house, every tuple a lit window, every WAL record a wagon on the line, drawn by COBOL on cob3d.">
+<meta name="theme-color" content="#0c1418">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app/style.css">
+<script type="module" src="app/main.js"></script>
+</head>
+<body>
+<div id="app">
+  <canvas id="screen" tabindex="0" aria-label="The town, drawn by COBOL"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="tip" hidden></div>
+
+  <header id="bar">
+    <div class="brand">TUPLETON<small>PostgreSQL 18.7 · C → COBOL → WebAssembly</small></div>
+    <div class="stat" title="The next transaction id, from pg_control"><span>Next xid</span><b id="s-xid">—</b></div>
+    <div class="stat" title="Where the last checkpoint is in the write-ahead log"><span>Checkpoint</span><b id="s-ckpt">—</b></div>
+    <div class="stat" title="WAL records and bytes the last run wrote"><span>Last run's WAL</span><b id="s-wal">—</b></div>
+    <div class="stat" title="Pages of the tables and indexes in town"><span>Pages</span><b id="s-pages">—</b></div>
+    <div class="stat" title="How long the COBOL backend took, start to shutdown"><span>Last run</span><b id="s-ms">—</b></div>
+    <nav id="menus">
+      <button id="open-code" class="code-button" title="The COBOL that draws the town (C)">COBOL <kbd>C</kbd></button>
+      <button id="open-help" aria-label="How it works">?</button>
+    </nav>
+  </header>
+
+  <aside id="desk" aria-label="SQL">
+    <h2>Errands</h2>
+    <p class="hint">Each one runs on PostgreSQL, compiled to COBOL. The town redraws from the files it leaves behind.</p>
+    <div id="errands"></div>
+    <h2>Your own SQL</h2>
+    <textarea id="sql" spellcheck="false" aria-label="SQL to run" rows="6"></textarea>
+    <div class="row"><button id="run" class="go" disabled>Run <kbd>Ctrl ⏎</kbd></button><span id="busy" hidden><i class="spin"></i>The COBOL is thinking</span></div>
+    <div id="answers" aria-live="polite"></div>
+  </aside>
+
+  <aside id="inspect" hidden aria-label="The page you picked">
+    <button class="close" id="inspect-close" aria-label="Close">×</button>
+    <div id="inspect-body"></div>
+  </aside>
+
+  <footer id="legend" aria-label="What the windows mean">
+    <span><i class="w live"></i>live tuple</span><span><i class="w new"></i>written by the last run</span><span><i class="w dead"></i>dead, for VACUUM</span>
+    <span><i class="w frozen"></i>frozen</span><span><i class="w redirect"></i>HOT redirect</span><span><i class="w gone"></i>line pointer marked dead</span>
+    <span><i class="w roof"></i>green roof lamp: all-visible</span>
+  </footer>
+
+  <section id="code" hidden>
+    <header><b>The COBOL</b><span id="code-what"></span><button class="close" id="code-close" aria-label="Close">×</button></header>
+    <nav id="tabs"></nav>
+    <div id="dials"></div>
+    <div id="src" class="editor"></div>
+    <footer><span id="said"></span><button id="revert">Put it back</button></footer>
+  </section>
+
+  <div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><button class="close" aria-label="Close">×</button><div id="modal-body"></div></div></div>
+
+  <div id="loading">
+    <div class="card">
+      <h1>TUPLETON</h1>
+      <p>PostgreSQL's own C, every line of the server, translated to COBOL by <a href="https://github.com/cobolverse/cobolc">cobolc</a>, then compiled to WebAssembly. It is about 24 MB to fetch.</p>
+      <div class="meter"><div id="loading-bar"></div></div>
+      <p id="loading-what">Reading the COBOL</p>
+    </div>
+  </div>
+  <div id="sorry" hidden></div>
+</div>
+</body>
+</html>

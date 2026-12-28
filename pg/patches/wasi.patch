@@ -1,0 +1,143 @@
+diff --git a/src/backend/commands/collationcmds.c b/src/backend/commands/collationcmds.c
+index 8acbfbb..ebe9a2c 100644
+--- a/src/backend/commands/collationcmds.c
++++ b/src/backend/commands/collationcmds.c
+@@ -574,8 +574,11 @@ pg_collation_actual_version(PG_FUNCTION_ARGS)
+ }
+ 
+ 
+-/* will we use "locale -a" in pg_import_system_collations? */
+-#if !defined(WIN32)
++/*
++ * will we use "locale -a" in pg_import_system_collations?  Not under WASI,
++ * which can't run a command and has only the C locale.
++ */
++#if !defined(WIN32) && !defined(__wasi__)
+ #define READ_LOCALE_A_OUTPUT
+ #endif
+ 
+diff --git a/src/backend/storage/file/fd.c b/src/backend/storage/file/fd.c
+index a9565fd..76bee97 100644
+--- a/src/backend/storage/file/fd.c
++++ b/src/backend/storage/file/fd.c
+@@ -977,6 +977,17 @@ count_usable_fds(int max_to_probe, int *usable_fds, int *already_open)
+ 	int			getrlimit_status;
+ #endif
+ 
++#ifdef __wasi__
++	/*
++	 * WASI has no dup(), so there is nothing to probe with. Its runtimes give
++	 * a process as many descriptors as it asks for: stdin, stdout and stderr
++	 * are open, and the preopened root directory.
++	 */
++	*usable_fds = max_to_probe;
++	*already_open = 4;
++	return;
++#endif
++
+ 	size = 1024;
+ 	fd = (int *) palloc(size * sizeof(int));
+ 
+diff --git a/src/backend/storage/ipc/waiteventset.c b/src/backend/storage/ipc/waiteventset.c
+index b074652..fd04fdb 100644
+--- a/src/backend/storage/ipc/waiteventset.c
++++ b/src/backend/storage/ipc/waiteventset.c
+@@ -292,6 +292,19 @@ InitializeWaitEventSupport(void)
+ 	 * Also, make both FDs close-on-exec, since we surely do not want any
+ 	 * child processes messing with them.
+ 	 */
++#ifdef __wasi__
++
++	/*
++	 * cobolverse: one process and no kernel, so no pipe.  Nothing but this
++	 * process can set its latch, and WaitEventSetWait checks the latch before
++	 * it sleeps, so a wait only ever ends by its timeout.  poll() skips the
++	 * latch's descriptor, -1.
++	 */
++	selfpipe_readfd = selfpipe_writefd = -1;
++	selfpipe_owner_pid = MyProcPid;
++	pqsignal(SIGURG, latch_sigurg_handler);
++	return;
++#endif
+ 	if (pipe(pipefd) < 0)
+ 		elog(FATAL, "pipe() failed: %m");
+ 	if (fcntl(pipefd[0], F_SETFL, O_NONBLOCK) == -1)
+@@ -1906,6 +1919,8 @@ sendSelfPipeByte(void)
+ 	int			rc;
+ 	char		dummy = 0;
+ 
++	if (selfpipe_writefd < 0)
++		return;					/* cobolverse: no pipe (see above) */
+ retry:
+ 	rc = write(selfpipe_writefd, &dummy, 1);
+ 	if (rc < 0)
+@@ -1950,6 +1965,8 @@ drain(void)
+ 
+ #ifdef WAIT_USE_SELF_PIPE
+ 	fd = selfpipe_readfd;
++	if (fd < 0)
++		return;					/* cobolverse: no pipe (see above) */
+ #else
+ 	fd = signal_fd;
+ #endif
+diff --git a/src/backend/utils/init/miscinit.c b/src/backend/utils/init/miscinit.c
+index df18257..0050ede 100644
+--- a/src/backend/utils/init/miscinit.c
++++ b/src/backend/utils/init/miscinit.c
+@@ -379,8 +379,11 @@ checkDataDir(void)
+ 	 * Do not remove or weaken it.
+ 	 *
+ 	 * XXX can we safely enable this check on Windows?
++	 *
++	 * WASI has no users: every file is owned by uid 0, and a browser tab runs
++	 * one backend, so there is no second postmaster to lock out.
+ 	 */
+-#if !defined(WIN32) && !defined(__CYGWIN__)
++#if !defined(WIN32) && !defined(__CYGWIN__) && !defined(__wasi__)
+ 	if (stat_buf.st_uid != geteuid())
+ 		ereport(FATAL,
+ 				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+diff --git a/src/port/pg_strong_random.c b/src/port/pg_strong_random.c
+index ea6780d..769aa18 100644
+--- a/src/port/pg_strong_random.c
++++ b/src/port/pg_strong_random.c
+@@ -134,7 +134,38 @@ pg_strong_random(void *buf, size_t len)
+ 	return false;
+ }
+ 
+-#else							/* not USE_OPENSSL or WIN32 */
++#elif defined(__wasi__)
++
++/*
++ * WASI has no /dev/urandom, but it has random_get, which wasi-libc's
++ * getentropy() calls, 256 bytes at a time.
++ */
++#include <unistd.h>
++
++void
++pg_strong_random_init(void)
++{
++	/* No initialization needed */
++}
++
++bool
++pg_strong_random(void *buf, size_t len)
++{
++	char	   *p = buf;
++
++	while (len > 0)
++	{
++		size_t		n = len > 256 ? 256 : len;
++
++		if (getentropy(p, n) != 0)
++			return false;
++		p += n;
++		len -= n;
++	}
++	return true;
++}
++
++#else							/* not USE_OPENSSL, WIN32 or WASI */
+ 
+ /*
+  * Without OpenSSL or Win32 support, just read /dev/urandom ourselves.

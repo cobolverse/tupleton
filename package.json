@@ -1,0 +1,10 @@
+{
+  "name": "tupleton",
+  "private": true,
+  "description": "Tupleton: PostgreSQL compiled to COBOL by cobolc, then to WebAssembly, drawn as a harbour town by COBOL on cob3d",
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=20" },
+  "repository": "github:cobolverse/tupleton",
+  "license": "MIT"
+}

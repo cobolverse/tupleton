@@ -1,0 +1,5 @@
+build/
+pg/out/
+_site/
+shots*/
+node_modules/
