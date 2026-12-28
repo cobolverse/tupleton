@@ -42,7 +42,7 @@ SHELL   := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 
 # What the keys can't see by reading files: the tools' versions, and the translator.
-TOOLS      := $(shell { clang --version; llvm-link --version; cobc --version; gcc --version; "$(SDK)/bin/clang" --version; } 2>&1 | sha256sum | cut -c1-16)
+TOOLS      := $(shell { clang --version; llvm-link --version; cobc --version; gcc --version; "$(SDK)/bin/clang" --version; } 2>&1 | grep -v '^InstalledDir:' | sha256sum | cut -c1-16)
 TRANSLATOR := $(shell cat $(COBOLC)/src/*.cob $(COBOLC)/bin/c2cob $(COBOLC)/tools/build-wasi-libc.sh 2>/dev/null | sha256sum | cut -c1-16)
 .CACHE_KEY = $(TOOLS) $(PGSHA)
 .CACHE_ROOTS = $(CURDIR) $(REPO) $(COBOLC)
@@ -170,7 +170,8 @@ tupleton.pack: tupleton.wasm frontend.tar $(HERE)/postgres-node.sh $(REPO)/tools
 	cp tupleton.wasm root/bin/ && sed "s|@PGRUN@|$(REPO)/tools/pgrun.mjs|" $(HERE)/postgres-node.sh > root/bin/postgres && chmod +x root/bin/postgres
 	touch root/lib/plpgsql.so root/lib/dict_snowball.so
 	# initdb names the share directory by its path here, and the server's COPY reads it by that path
-	mkdir -p root$(CURDIR)/root && ln -sfn $(CURDIR)/root/share root$(CURDIR)/root/share
+	# (through a shell variable, so the path stands on its own where .CACHE_ROOTS can find it)
+	here=$(CURDIR); mkdir -p "root$$here/root" && ln -sfn "$$here/root/share" "root$$here/root/share"
 	time env LD_LIBRARY_PATH=$(CURDIR)/root/lib root/bin/initdb -D $(CURDIR)/root/data -L $(CURDIR)/root/share $(INITDB) | sed -e 's/\(bootstrap\|backend\)> //g'
 	node $(REPO)/tools/pack.mjs root $@
 	rm -rf root
