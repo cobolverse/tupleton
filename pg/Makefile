@@ -5,7 +5,9 @@
 #
 #   oxmake -C WORK -f pg/Makefile REPO=$PWD COBOLC=../cobolc -jauto
 #
-# Every target is a file named relative to WORK, so the keys are the same wherever WORK is.
+# oxmake's keys hold each recipe as expanded, absolute paths and all, so the cache serves only a
+# WORK, REPO and COBOLC in the same places as when it was filled (CI's always are). A recipe
+# changed by even one character makes a new key: keep echo and quiet changes out of the big ones.
 #
 #   src/.patched        the PostgreSQL source, checked against its SHA-256, with pg/patches applied
 #   bc/pgall.bc ...     the backend, PL/pgSQL and Snowball as wasm32 LLVM bitcode (pg/pgcc)
