@@ -21,7 +21,7 @@ WHERE c.relkind IN ('r', 'i', 'm') AND c.relpersistence = 'p'
 ORDER BY c.oid`;
 
 /** A database: `module` is the compiled WebAssembly, `packBytes` the packed data directory. */
-export async function openDb(module, packBytes) {
+export async function openDb(module, packBytes, { onTick = null } = {}) {
   const tree = furnish(await unpack(packBytes));
   let walEnd = 0n;
   const files = (dir) => { const d = tree.find(dir); return d && d.kind === "dir" ? [...d.kids].filter(([, n]) => n.kind === "file").map(([k, n]) => [k, n.data.subarray(0, n.size)]) : []; };
@@ -63,7 +63,7 @@ export async function openDb(module, packBytes) {
 
   async function run({ sql, quiet = false }) {
     const before = readControl(tree.read("data/global/pg_control"));
-    const r = await runPostgres({ module, tree, sql: `${sql.trim().replace(/;?\s*$/, ";")}\n\n${CATALOG_SQL};` });
+    const r = await runPostgres({ module, tree, onTick, sql: `${sql.trim().replace(/;?\s*$/, ";")}\n\n${CATALOG_SQL};` });
     const cat = r.results.findLast((x) => x.sql.includes("/* tupleton */"));
     const results = r.results.filter((x) => x !== cat && x.sql.trim() !== "");
     const model = survey(cat?.rows ?? [], quiet ? null : before);

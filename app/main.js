@@ -31,7 +31,7 @@ const sources = { ...original }, running = { ...original };
 
 /* ---- PostgreSQL, in its worker */
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-let nextId = 1;
+let nextId = 1, ticks = null;
 const waiting = new Map();
 const ask = (m) => new Promise((ok, no) => { const id = nextId++; waiting.set(id, { ok, no }); worker.postMessage({ ...m, id }); });
 let bootDone, bootFail;
@@ -39,6 +39,7 @@ const booted = new Promise((ok, no) => { bootDone = ok; bootFail = no; });
 worker.onmessage = ({ data: m }) => {
   if (m.type === "progress") { if (m.what.includes(".wasm")) loading(`Fetching PostgreSQL in COBOL in WebAssembly: ${(m.got / 1048576).toFixed(1)} of ${m.total ? (m.total / 1048576).toFixed(1) : "?"} MB`, m.total ? 0.1 + 0.6 * (m.got / m.total) : null); }
   else if (m.type === "status") loading(m.text, m.text.startsWith("Compiling") ? 0.75 : m.text.startsWith("Starting") ? 0.85 : null);
+  else if (m.type === "tick") { ticks = m; if (!model) loading(`Starting the server: ${fmt(m.calls)} system calls in ${(m.ms / 1000).toFixed(0)} s${m.last ? `. It last said: ${m.last.slice(0, 80)}` : ""}`); }
   else if (m.type === "ready") bootDone(m);
   else if (m.type === "error" && !m.id) bootFail(new Error(m.message));
   else { const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); if (m.type === "error") w.no(new Error(m.message)); else w.ok(m); }
@@ -297,11 +298,14 @@ addEventListener("keydown", (e) => {
 /* ---- the frame */
 const pace = createPace();
 const NO_ENGINE = { stage: null, setLights() {}, camera() {}, values: () => ({ VIEW: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }) };
-let before = performance.now(), time = 0, took = 16, failing = "";
+let before = performance.now(), time = 0, took = 16, failing = "", drawnAt = -1e9;
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.max(0, (now - before) / 1000), dt = Math.min(0.1, real);
   took = now - before; before = now;
+  // While PostgreSQL boots there is nothing to draw but grass, and the worker wants the CPU.
+  if (!model && now - drawnAt < 1000) return;
+  drawnAt = now;
   try { step(dt, real); failing = ""; } catch (e) { if (failing !== e.message) { failing = e.message; console.error(e); sorry(e.message); } }
 }
 function daytime() { return params.has("noon") ? 0.5 : params.has("night") ? 0.02 : 0.74; }
@@ -432,7 +436,7 @@ if (stage) canvas.addEventListener("webglcontextlost", () => sorry("The graphics
 // For site/check.mjs: what is on the page, and ways to drive it without a pointer.
 window.tupleton = {
   get ready() { return !!model; }, get model() { return model; }, get town() { return town; }, stage, engine, render, ui, runSql, inspect, show, openCode,
-  get busy() { return busy; },
+  get busy() { return busy; }, get ticks() { return ticks; },
   /** The picture as it is now, as bytes, read in the same task as a frame drawn for it. */
   snapshot() { step(0); return stage.read(); },
   look(x, z, dist = 30) { ui.want.target = [x, 0, z]; ui.want.dist = dist; Object.assign(ui.cam, { ...ui.want, target: [...ui.want.target] }); step(0); },

@@ -29,7 +29,7 @@ async function boot({ wasm, pack }) {
   const t1 = performance.now();
   const module = await WebAssembly.compile(bytes);
   const t2 = performance.now();
-  db = await openDb(module, packBytes);
+  db = await openDb(module, packBytes, { onTick: (t) => post({ type: "tick", ...t, ms: performance.now() - t2 }) });
   post({ type: "status", text: "Starting the server: the first run reads the catalogs" });
   const first = await db.run({ sql: "SELECT 1;", quiet: true });
   return { fetchMs: t1 - t0, compileMs: t2 - t1, wasmBytes: bytes.length, ...first };

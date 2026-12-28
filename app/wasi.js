@@ -74,7 +74,8 @@ export class Tree {
 export class WASI {
   static inos = new WeakMap(); static lastIno = 0; static stdio = {};
   /** tree: a Tree; stdin: Uint8Array; stdout/stderr: (bytes) => void */
-  constructor({ args = ["prog"], env = {}, tree = new Tree(), stdin = null, stdout = () => {}, stderr = () => {} } = {}) {
+  constructor({ args = ["prog"], env = {}, tree = new Tree(), stdin = null, stdout = () => {}, stderr = () => {}, onTick = null } = {}) {
+    this.onTick = onTick; this.tickAt = 0; this.total = 0;
     this.args = args;
     this.env = Object.entries(env).map(([k, v]) => `${k}=${v}`);
     this.tree = tree;
@@ -408,7 +409,12 @@ export class WASI {
       proc_exit(code) { throw new Exit(code); },
     };
     const counted = {};
-    for (const [k, f] of Object.entries(impl)) counted[k] = (...a) => { w.calls.set(k, (w.calls.get(k) || 0) + 1); return f(...a); };
+    for (const [k, f] of Object.entries(impl)) counted[k] = (...a) => {
+      w.calls.set(k, (w.calls.get(k) || 0) + 1);
+      // every two seconds, say how far the program has got: the page shows it while a run is long
+      if (w.onTick && (++w.total & 255) === 0) { const now = performance.now(); if (now - w.tickAt > 2000) { w.tickAt = now; w.onTick({ calls: w.total, call: k }); } }
+      return f(...a);
+    };
     return {
       wasi_snapshot_preview1: new Proxy(counted, {
         get(t, name) {

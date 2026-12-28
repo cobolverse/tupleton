@@ -58,7 +58,9 @@ async function visit(name, options, steps) {
   try {
     const t0 = Date.now();
     await page.goto(url + (options.path ?? ""));
-    await wait(page, () => window.tupleton?.ready || !document.getElementById("sorry").hidden);
+    // say what the loading card says every half minute, so a slow start shows where it is
+    const said = setInterval(() => page.textContent("#loading-what").then((t) => console.log(`  ${name}, ${((Date.now() - t0) / 1000).toFixed(0)} s: ${t}`)).catch(() => {}), 30_000);
+    try { await wait(page, () => window.tupleton?.ready || !document.getElementById("sorry").hidden); } finally { clearInterval(said); }
     const sorry = await page.evaluate(() => (document.getElementById("sorry").hidden ? "" : document.getElementById("sorry").textContent));
     if (sorry) throw new Error(`the page says: ${sorry}`);
     const renderer = await page.evaluate(() => { const gl = window.tupleton.stage?.gl, x = gl?.getExtension("WEBGL_debug_renderer_info"); return gl ? (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) : "no WebGL 2"; });

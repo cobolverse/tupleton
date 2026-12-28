@@ -19,7 +19,7 @@ export function furnish(tree) {
   return tree;
 }
 
-export async function runPostgres({ module, tree, sql, db = "postgres", extra = [] }) {
+export async function runPostgres({ module, tree, sql, db = "postgres", extra = [], onTick = null }) {
   const lines = [];        // stdout and stderr, in the order they were written
   let outBuf = "", errBuf = "";
   const take = (which) => (bytes) => {
@@ -38,7 +38,7 @@ export async function runPostgres({ module, tree, sql, db = "postgres", extra = 
     // -j: the input ends a statement at a semicolon and a blank line, so each statement gets
     // one, and runs on its own, as it would from psql
     stdin: new TextEncoder().encode(splitSql(sql).map((q) => `${q};\n\n`).join("")),
-    stdout: take(1), stderr: take(2),
+    stdout: take(1), stderr: take(2), onTick: onTick && ((t) => onTick({ ...t, lines: lines.length, last: lines.at(-1)?.[1] ?? "" })),
   });
   const t0 = performance.now();
   const inst = await WebAssembly.instantiate(module, wasi.imports());
