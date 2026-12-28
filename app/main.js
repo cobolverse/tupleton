@@ -298,15 +298,19 @@ addEventListener("keydown", (e) => {
 /* ---- the frame */
 const pace = createPace();
 const NO_ENGINE = { stage: null, setLights() {}, camera() {}, values: () => ({ VIEW: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }) };
-let before = performance.now(), time = 0, took = 16, failing = "", drawnAt = -1e9;
+let before = performance.now(), time = 0, took = 16, failing = "", drawnAt = -1e9, cost = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.max(0, (now - before) / 1000), dt = Math.min(0.1, real);
   took = now - before; before = now;
   // While PostgreSQL boots there is nothing to draw but grass, and the worker wants the CPU.
+  // And while a run is going, a picture that costs the CPU a lot (software rendering) is drawn
+  // four times a second, so the COBOL gets the machine.
   if (!model && now - drawnAt < 1000) return;
+  if (busy && cost > 12 && now - drawnAt < 250) return;
   drawnAt = now;
   try { step(dt, real); failing = ""; } catch (e) { if (failing !== e.message) { failing = e.message; console.error(e); sorry(e.message); } }
+  cost = performance.now() - now;
 }
 function daytime() { return params.has("noon") ? 0.5 : params.has("night") ? 0.02 : 0.74; }
 function step(dt, real = dt) {

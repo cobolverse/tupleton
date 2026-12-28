@@ -15,8 +15,8 @@ export const SIZE = 96;
 export const ROW = 8;                 // lots to a row of a district
 export const MOST_PAGES = 160;        // the most pages a district shows
 export const RAIL_Z = 82, QUAY_Z = 85, WATER_Z = 86;
-export const DEPOT = { x: 86, z: 79.5 }, LEDGER = { x: 7, z: 78.5 }, CLOCK = { x: 13, z: 78.5 };
-const TOP = 3, LEFT = 3, FIRST = 20, RIGHT = SIZE - 3, BOTTOM = RAIL_Z - 3;
+export const DEPOT = { x: 92, z: 79.5 }, LEDGER = { x: 7, z: 78.5 }, CLOCK = { x: 13, z: 78.5 };
+const TOP = 3, LEFT = 3, FIRST = 20, RIGHT = SIZE - 7, BOTTOM = RAIL_Z - 3;
 
 /** A plaster colour for a table, by its name: warm, light, never two alike side by side. */
 const PLASTER = [[0.86, 0.72, 0.56], [0.72, 0.8, 0.84], [0.88, 0.8, 0.62], [0.78, 0.66, 0.74], [0.7, 0.82, 0.7], [0.9, 0.66, 0.58],
