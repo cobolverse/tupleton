@@ -77,9 +77,13 @@ bc/pgall.bc bc/pgwasi_dl.c bc/libpgport_srv.a bc/libpgcommon_srv.a &: $(PG_INPUT
 	  CFLAGS="-O1 -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_GETPID" \
 	  LIBS="-lwasi-emulated-signal -lwasi-emulated-mman -lwasi-emulated-process-clocks -lwasi-emulated-getpid" \
 	  --without-readline --without-zlib --without-icu --without-openssl --without-llvm --without-zstd --without-lz4 > configure.log
+	# (the server keeps its configure line and CC for the pg_config view, and each source file's
+	# path for its error locations: those name where the build ran, so the configure line names
+	# the SDK as wasi-sdk, pgcc is found on PATH, and pgcc maps the source tree's path away)
+	sed -i '/^#define CONFIGURE_ARGS /s|$(SDK)|wasi-sdk|g' pgbuild/src/include/pg_config.h
 	for d in "src/backend generated-headers" src/port src/common "src/backend postgres" \
 	         "src/pl/plpgsql/src plpgsql.so" "src/backend/snowball dict_snowball.so"; do \
-	  set -- $$d; COBOLC=$(COBOLC) make -s -j$(J) CC=$(HERE)/pgcc -C pgbuild/$$1 $${2:-} > pgbuild/make.log 2>&1 \
+	  set -- $$d; COBOLC=$(COBOLC) PGSRC=$(SRC) PATH="$(HERE):$$PATH" make -s -j$(J) CC=pgcc -C pgbuild/$$1 $${2:-} > pgbuild/make.log 2>&1 \
 	    || { tail -40 pgbuild/make.log; exit 1; }; \
 	done
 	cp pgbuild/src/pl/plpgsql/src/plpgsql.so bc/plpgsql.bc

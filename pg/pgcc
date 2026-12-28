@@ -13,6 +13,8 @@ done
 FL=(--target=wasm32-wasip1 -nostdlibinc -isystem "$HERE/include" -include pgwasi_compat.h -isystem "$W/include" -D__wasm_exception_handling__ -fmath-errno
     -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_GETPID
     -Wno-everything -fno-vectorize -fno-slp-vectorize -fno-unroll-loops)
+# __FILE__ names each source by its path in the source tree (PGSRC), not by where it was built
+[[ -n "${PGSRC:-}" ]] && FL+=("-fmacro-prefix-map=$PGSRC/=" "-fmacro-prefix-map=$HERE/=pg/")
 if [[ $compile == 1 || $pre == 1 ]]; then
   # drop -O flags from configure; use -O1 like c2cob
   for a in "$@"; do case "$a" in -O*|-g*|-Werror*) ;; *) args+=("$a");; esac; done
