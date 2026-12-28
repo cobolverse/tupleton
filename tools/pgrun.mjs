@@ -23,7 +23,7 @@ for (const m of ['plpgsql', 'dict_snowball']) tree.write(`lib/${m}.so`, new Uint
 const chunks = [];
 if (args.includes('--single') || args.includes('--boot')) for await (const c of process.stdin) chunks.push(c);
 const out = (fd) => (b) => process[fd].write(b);
-const wasi = new WASI({ args: ['/bin/postgres', ...args], env: { PGDATA: '/data', TZ: 'UTC', LC_ALL: 'C' },
+const wasi = new WASI({ args: ['/bin/postgres', ...args], env: { PGDATA: '/data', TZ: 'UTC', LC_ALL: 'C', COBOLC_ROOT: '1', COBOLC_ENV: 'PGDATA TZ LC_ALL' },
   tree, stdin: new Uint8Array(Buffer.concat(chunks)), stdout: out('stdout'), stderr: out('stderr') });
 const mod = await WebAssembly.compile(readFileSync(wasmPath));
 const inst = await WebAssembly.instantiate(mod, wasi.imports());

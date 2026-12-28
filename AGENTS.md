@@ -3,9 +3,11 @@
 - The page is static: `index.html` imports `app/main.js`, which compiles `cobol/` with the vendored cob3d and cobgl.
   PostgreSQL runs in `app/worker.js`; `app/db.js` runs the stand-alone backend once per batch and reads the data
   directory back into the town's model (`app/pages.js` decodes heap pages, B-trees, pg_xact, WAL and pg_control).
-- `pg/build.sh` builds the database: PostgreSQL 18.7 to wasm32 bitcode (`pg/pgcc`), one module translated by cobolc,
-  the COBOL compiled natively to run initdb, and the same COBOL compiled to WebAssembly. Output goes to `pg/out`.
-  `pg/COBOLC` pins the cobolc commit; translator or runtime changes belong in cobolverse/cobolc.
+- `pg/build.sh` runs `pg/Makefile` under oxmake (pinned in `pg/OXMAKE`), with its `.CACHE`: PostgreSQL 18.7 to
+  wasm32 bitcode (`pg/pgcc`), one module translated by cobolc, the COBOL compiled to WebAssembly part by part, and
+  initdb driving that WebAssembly under node (`tools/pgrun.mjs`). Output goes to `pg/out`. `pg/COBOLC` pins the
+  cobolc commit; translator or runtime changes belong in cobolverse/cobolc. The cache keys hold absolute paths, so
+  keep the work directory where it was (CI uses `$RUNNER_TEMP/pg`).
 - `app/wasi.js` is the page's WASI: an in-memory tree, an inode per node, stdio as character devices. Node's own WASI
   crashes on this module, so the tests use ours too.
 - Nothing on the page is a stand-in for PostgreSQL: every answer and every window comes from the COBOL backend's output
